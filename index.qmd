@@ -12,31 +12,84 @@ description: "Using CBB data from Kaggle"
 
 **In one or two short paragraphs, introduce the setting, audience, focused research question, data source, observational unit, response, important predictors, and one important data limitation. Lead with what makes the question worth answering.**
 
-Using the myriad of data recorded in basketball games, such as how well a team shoots, how well a team defense, or how well a team rebounds, we want to analyze which metrics most correlate to winning basketball games. Does a team performing well in a certain metric indicate they will have a good season? Are there certain things a team should focus improvement on if they want to win more games? The findings from this analysis can be valuable in helping teams improve and find more success over the course of a season. It can also point toward important attributes to look for in inidividual players recruited out of high school or in the transfer portal. 
+Using the myriad of data recorded in basketball games, such as how well a team shoots, how well a team defends, or how well a team rebounds, we want to analyze which metrics most correlate to success in the NCAA tournament. Does a team performing well in a certain metric indicate they will do better than expected in the tournament? Are there certain things a team should focus improvement on if they want to win make it to the Sweet Sixteen or beyond? The findings from this analysis can be valuable in helping college basketball teams improve and find more success in the NCAA tournament It can also point toward important attributes to look for in inidividual players recruited out of high school or in the transfer portal. 
 
 ## What the baseline shows
 
 **Describe and justify a simple course-based baseline regression model. Interpret the result that best establishes the rest of the story, including its direction, magnitude, scale, and uncertainty. Explain one limitation or unresolved pattern that motivates deeper analysis.**
 
+The simple course baseline regression model that we chose was a logistical regression model only using the seed of a team going into the tournament to determine their probability of making at least the sweat sixteen. The model we fit here would suggest that a team that is one seed higher's log odds of making the sweet sixteen is on average -.34895 less than the higher seeded team. The probablity of making the sweet sixteen for each seed using this simple logistic model is also shown below. While this can help us understand how difficult it is for lower seeds to make the sweet sixteen it still doesn't help us find potentially overlooked teams that could be poised to make a run.
+
 ```{r}
 #data
 cbb <- read.csv("cbb_data/cbb.csv")
+
+tourny <- cbb |> 
+  filter(G >= 20) |> 
+  mutate(wpct = W / G) |> 
+  filter(POSTSEASON != "N/A") |> 
+  mutate(sweet_sixteen = case_when(
+    POSTSEASON %in% c("R68","R64", "R32") ~ 0,
+    .default = 1
+  )) |> 
+  mutate(SEED = as.numeric(SEED))
+
+tourny_baseline <- glm(sweet_sixteen ~ SEED,
+                       data = tourny,
+                       family = binomial(link ="logit"))
+
+summary(tourny_baseline)
 ```
 
 ```{r}
 # Show a primary figure or table only if it helps answer the question.
+seeds <- c(1:16)
+beta0 <- coef(tourny_baseline)["(Intercept)"]
+beta1 <- coef(tourny_baseline)["SEED"]
+probs <- numeric(16)
+for (seed in seeds) {
+  logod <- beta0 + beta1 * seed
+  prob <- exp(logod)/(1+exp(logod))
+  probs[seed] <- prob
+}
+probs
 ```
 
 ## Going beyond the baseline
 
 **Use two STAT 330 method families. Give each part a descriptive heading that states the question or finding, not an assignment label. Explain why you chose each method, how you checked it, and what it adds to the answer.**
 
-### Replace with a question or finding
+One major concern we had with this data set is multicolinearity. Many of these predictors measure some of the some things as other ones do. For example 2 point offense and 3 point offense are both important factors in offensive efficiency and adjusted offensive and defensive efficiency are both used to calculate the BARTHAG. So we need to know which predictors are redundant and might create problems when fitting a model. To do this we created a correlation plot with the predictors that we might want to use in this model and saw that there were indeed multiple large multicolinaearity concerns on those corresponding predictors. In order to solve this problem we separated advanced analytics from the traditional analytics used to create more advanced analytics and found much less correlation with the traditional statistics. Interestingly the adjusted offensive and defensive efficienses were still highly correlated with seeding, this is likely because those statistics are used to help determine seeding.
 
 **Present one method and its most useful evidence.**
 
 ```{r}
-# Analysis code for this part.
+tourny_cor <- tourny |> 
+  select(TORD, TOR, ORB, DRB, FTR, FTRD, `2P_O`, `2P_D`, `3P_O`, `3P_D`, ADJOE, ADJDE, ADJ_T, BARTHAG)
+
+corrplot(cor(tourny_cor),
+         method = "color",
+         type = "upper",
+         addCoef.col = "black",
+         number.cex = 0.7)
+
+tourny_trad <- tourny |> 
+  select(wpct, TORD, TOR, ORB, DRB, FTR, FTRD, `2P_O`, `2P_D`, `3P_O`, `3P_D`, SEED)
+
+corrplot(cor(tourny_trad),
+         method = "color",
+         type = "upper",
+         addCoef.col = "black",
+         number.cex = 0.7)
+
+tourny_adv <- tourny |> 
+  select(ADJOE, ADJDE, ADJ_T, SEED, wpct)
+
+corrplot(cor(tourny_adv),
+         method = "color",
+         type = "upper",
+         addCoef.col = "black",
+         number.cex = 0.7)
 ```
 
 ### Replace with another question or finding
