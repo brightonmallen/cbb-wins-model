@@ -1,6 +1,6 @@
 ---
-title: "Analysis of Team Metrics and Overall Wins in College Basketball"
-subtitle: "What do teams need to do well in order to win more games?"
+title: "Study of the relationship between team metrics and NCAA Tournament success in College Basketball"
+subtitle: "What do teams need to do well in order to progress far in March Madness?"
 author: "Brighton Allen, Tyler Jorgensen, Tyler Anderson"
 date: last-modified
 description: "Using CBB data from Kaggle"
@@ -19,6 +19,14 @@ Using the myriad of data recorded in basketball games, such as how well a team s
 **Describe and justify a simple course-based baseline regression model. Interpret the result that best establishes the rest of the story, including its direction, magnitude, scale, and uncertainty. Explain one limitation or unresolved pattern that motivates deeper analysis.**
 
 The simple course baseline regression model that we chose was a logistical regression model only using the seed of a team going into the tournament to determine their probability of making at least the sweat sixteen. The model we fit here would suggest that a team that is one seed higher's log odds of making the sweet sixteen is on average -.34895 less than the higher seeded team. The probablity of making the sweet sixteen for each seed using this simple logistic model is also shown below. While this can help us understand how difficult it is for lower seeds to make the sweet sixteen it still doesn't help us find potentially overlooked teams that could be poised to make a run.
+
+```{r}
+#libraries
+library(dplyr)
+library(purrr)
+library(glmnet)
+library(pROC)
+```
 
 ```{r}
 #data
@@ -59,7 +67,7 @@ probs
 
 **Use two STAT 330 method families. Give each part a descriptive heading that states the question or finding, not an assignment label. Explain why you chose each method, how you checked it, and what it adds to the answer.**
 
-One major concern we had with this data set is multicolinearity. Many of these predictors measure some of the some things as other ones do. For example 2 point offense and 3 point offense are both important factors in offensive efficiency and adjusted offensive and defensive efficiency are both used to calculate the BARTHAG. So we need to know which predictors are redundant and might create problems when fitting a model. To do this we created a correlation plot with the predictors that we might want to use in this model and saw that there were indeed multiple large multicolinaearity concerns on those corresponding predictors. In order to solve this problem we separated advanced analytics from the traditional analytics used to create more advanced analytics and found much less correlation with the traditional statistics. Interestingly the adjusted offensive and defensive efficienses were still highly correlated with seeding, this is likely because those statistics are used to help determine seeding.
+One major concern we had with this data set is multicollinearity. Many of these predictors measure some of the some things as other ones do. For example 2 point offense and 3 point offense are both important factors in offensive efficiency and adjusted offensive and defensive efficiency are both used to calculate the BARTHAG. So we need to know which predictors are redundant and might create problems when fitting a model. To do this we created a correlation plot with the predictors that we might want to use in this model and saw that there were indeed multiple large multicolinaearity concerns on those corresponding predictors. In order to solve this problem we separated advanced analytics from the traditional analytics used to create more advanced analytics and found much less correlation with the traditional statistics. Interestingly the adjusted offensive and defensive efficienses were still highly correlated with seeding, this is likely because those statistics are used to help determine seeding.
 
 **Present one method and its most useful evidence.**
 
@@ -97,7 +105,37 @@ corrplot(cor(tourny_adv),
 **Present a method from a different family and its most useful evidence. Combine this with the preceding subsection if that creates a clearer story.**
 
 ```{r}
-# Analysis code for this part.
+# testing four models with different predictors that add to the baseline
+
+barthag_mod <- glm(sweet_sixteen ~ SEED + BARTHAG, family = binomial, 
+                data = tourny)
+
+offense_mod <- glm(sweet_sixteen ~ SEED + BARTHAG + ADJOE + ORB + EFG_O,
+                family = binomial, data = tourny)
+
+defense_mod <- glm(sweet_sixteen ~ SEED + BARTHAG + ADJDE + DRB + EFG_D,
+                family = binomial, data = tourny)
+
+#fourth model is a lasso regression
+x <- model.matrix(
+  sweet_sixteen ~ SEED + BARTHAG + ADJOE + ADJDE +
+    TOR + TORD + ORB + DRB + FTR,
+  data = tourny
+)[, -1]
+
+y <- tourny$sweet_sixteen
+
+set.seed(123)
+lasso_cv <- cv.glmnet(
+  x = x,
+  y = y,
+  family = "binomial",
+  alpha = 1,
+  type.measure = "auc"
+)
+
+# Coefficients at the selected penalty
+coef(lasso_cv, s = "lambda.min")
 ```
 
 ## A new direction with AI
@@ -105,8 +143,158 @@ corrplot(cor(tourny_adv),
 **Explain the need revealed by your preliminary course-based work, the extension you implemented with AI support, and what it contributes to the same research question. Show its substantive result on this page and summarize your independent checks. If the extension is an untaught comparator, evaluate it against the core course-based model. Link to the AI-use record instead of placing a transcript here.**
 
 ```{r}
-# Implement the verified extension or show its most useful result.
+#cross-validation
+library(caret)
+library(glmnet)
+library(pROC)
+library(dplyr)
+
+# Keep the same observations available to every model
+required_vars <- c(
+  "sweet_sixteen", "SEED", "BARTHAG",
+  "ADJOE", "ORB", "EFG_O", "ADJDE", "DRB", "EFG_D",
+  "TOR", "TORD", "FTR"
+)
+
+model_data <- na.omit(tourny[, required_vars])
+
+# The first three models use ordinary logistic regression
+glm_formulas <- list(
+  Barthag = sweet_sixteen ~ SEED + BARTHAG,
+
+  Offense = sweet_sixteen ~ SEED + BARTHAG +
+    ADJOE + ORB + EFG_O,
+
+  Defense = sweet_sixteen ~ SEED + BARTHAG +
+    ADJDE + DRB + EFG_D
+)
+
+# The fourth model uses LASSO logistic regression
+lasso_formula <- sweet_sixteen ~ SEED + BARTHAG +
+  ADJOE + ADJDE + TOR + TORD + ORB + DRB + FTR
+
+# Make five stratified folds, so each fold has a similar
+# proportion of Sweet Sixteen teams
+set.seed(123)
+folds <- createFolds(
+  factor(model_data$sweet_sixteen),
+  k = 5,
+  returnTrain = FALSE
+)
 ```
+
+
+```{r}
+# fold by fold
+# Calculate metrics from actual outcomes and predicted probabilities
+calculate_metrics <- function(actual, probability, cutoff = 0.5) {
+  probability <- pmin(pmax(probability, 1e-15), 1 - 1e-15)
+  predicted_class <- ifelse(probability >= cutoff, 1, 0)
+
+  roc_result <- pROC::roc(
+    response = actual,
+    predictor = probability,
+    levels = c(0, 1),
+    direction = "<",
+    quiet = TRUE
+  )
+
+  c(
+    AUC = as.numeric(pROC::auc(roc_result)),
+    LogLoss = -mean(
+      actual * log(probability) +
+        (1 - actual) * log(1 - probability)
+    ),
+    Brier = mean((probability - actual)^2),
+    Accuracy = mean(predicted_class == actual),
+    Sensitivity = sum(predicted_class == 1 & actual == 1) /
+      sum(actual == 1),
+    Specificity = sum(predicted_class == 0 & actual == 0) /
+      sum(actual == 0)
+  )
+}
+
+results <- list()
+result_number <- 1
+
+for (fold_number in seq_along(folds)) {
+  test_rows <- folds[[fold_number]]
+  train_data <- model_data[-test_rows, ]
+  test_data <- model_data[test_rows, ]
+
+  actual <- test_data$sweet_sixteen
+
+  # Fit and evaluate the three standard logistic models
+  for (model_name in names(glm_formulas)) {
+    model_fit <- glm(
+      glm_formulas[[model_name]],
+      data = train_data,
+      family = binomial(link = "logit")
+    )
+
+    probability <- predict(
+      model_fit,
+      newdata = test_data,
+      type = "response"
+    )
+
+    results[[result_number]] <- data.frame(
+      Fold = fold_number,
+      Model = model_name,
+      t(calculate_metrics(actual, probability))
+    )
+    result_number <- result_number + 1
+  }
+
+  # Fit LASSO using only the training fold
+  x_train <- model.matrix(lasso_formula, data = train_data)[, -1, drop = FALSE]
+  x_test  <- model.matrix(lasso_formula, data = test_data)[, -1, drop = FALSE]
+
+  lasso_fit <- cv.glmnet(
+    x = x_train,
+    y = train_data$sweet_sixteen,
+    family = "binomial",
+    alpha = 1,
+    nfolds = 5,
+    type.measure = "deviance"
+  )
+
+  probability <- as.numeric(predict(
+    lasso_fit,
+    newx = x_test,
+    s = "lambda.1se",
+    type = "response"
+  ))
+
+  results[[result_number]] <- data.frame(
+    Fold = fold_number,
+    Model = "LASSO",
+    t(calculate_metrics(actual, probability))
+  )
+  result_number <- result_number + 1
+}
+
+fold_results <- bind_rows(results)
+```
+
+
+```{r}
+#table
+performance_table <- fold_results %>%
+  group_by(Model) %>%
+  summarise(
+    across(
+      c(AUC, LogLoss, Brier, Accuracy, Sensitivity, Specificity),
+      list(mean = ~mean(.x), sd = ~sd(.x))
+    ),
+    .groups = "drop"
+  ) %>%
+  mutate(across(where(is.numeric), ~round(.x, 3)))
+
+performance_table
+```
+
+After cross-validation, the Barthag model performs slightly better than the others. 
 
 Details are in the [AI-use record](ai-use.qmd).
 
@@ -116,7 +304,11 @@ Details are in the [AI-use record](ai-use.qmd).
 
 ## Data and code
 
-- **Data:** Replace with a working source link or citation and any brief acquisition note needed to reproduce the project.
-- **Repository:** Replace with your repository URL.
+- **Data:** 
+https://www.kaggle.com/datasets/andrewsundberg/college-basketball-dataset
+
+- **Repository:** 
+https://github.com/brightonmallen/cbb-wins-model
+
 - [AI-use record](ai-use.qmd)
-- **Other sources:** Cite package documentation, articles, code, and other sources that materially informed the work.
+- **Other sources:** None
