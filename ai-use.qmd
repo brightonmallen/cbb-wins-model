@@ -24,24 +24,33 @@ One limitation of our baseline analysis was that it only used tournament seed. W
 
 Paste the exact prompts that shaped the extension. Include the customized extension-selection prompt from the checkpoint and any important implementation follow-ups. Delete unused prompt blocks.
 
-> Replace with an exact prompt.
-
-> Replace with another exact prompt, if needed.
+> I now have four models I want to test, can you help me with the code I need to do cross validation on each of them in order to compare model performance?
+I also want to create a table of the different metrics for comparing the performance that I can include in my final report
 
 ## My decisions
 
-- **Accepted:** What useful advice did you use?
-- **Changed:** What did you adapt to fit your data or goals?
-- **Rejected or corrected:** What advice was unsuitable, unnecessary, or wrong?
+- **Accepted:** 
+AI provided very useful advice in the form of a basic outline of what code to use in order to use cross-validation on each of the models and compare their respective prediction performance metrics.
 
-**Connection to the final case study:** Identify where the extension's method and result appear on the final page and how they strengthen the course-based analysis.
+- **Changed:**
+While AI provided an outline and structure for the code, we needed to adapt the code to incorporate the different models we wanted to evaluate in relation to our research question. 
+
+- **Rejected or corrected:** 
+The advice was all useful, but for the purpose of understanding the structure of the full code script, AI provided extra steps and lines of code that we felt were redundant. There were certain pieces of code that AI recommended that we did not include in the report because we felt that we could represent the process in a more concise manner. 
+
+**Connection to the final case study:** 
+This AI-supported extension of using cross-validation is the way we identified the model that we ultimately landed on due to it's slightly superior out-of-sample predictive performance. In our conclusion, we decided that the BARTHAG model most accurately provides a teams probability of making the Sweet Sixteen in the NCAA Tournament, and we arrived at this conclusion due to our efforts to cross-validate the different models. 
 
 ## Independent verification
 
-1. **Check and result:** Replace with an official source, diagnostic, simulation, manual calculation, comparison with a known method, or another suitable check.
-2. **Check and result:** Replace with a different check and what you learned.
+1. **Check and result:** 
+We did a manual calculation of the log-odds of our baseline model, which helped the solidify the concept itself for us, but also matched what our code calculated in terms of a intercept for our baseline model. 
 
-Link or cite verification sources where appropriate. A second AI response does not count as independent verification.
+2. **Check and result:** 
+In class, we had experience performing cross-validation on linear regression models, and comparing them using metrics like CV-RMSE, AIC, and BIC. We had little to no experience with cross-validation in logistic regression models. With the help of AI and an article (linked below) we were able to understand the differences and which metrics to use to evaluate predictive performance after cross-validation in logistic regression.
+
+https://rforhr.com/kfold.html
+
 
 ## Remaining limitation
 
