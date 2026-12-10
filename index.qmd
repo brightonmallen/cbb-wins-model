@@ -67,6 +67,7 @@ for (seed in seeds) {
 }
 probs
 ```
+
 The predicted probabilities also demonstrate how strongly tournament seed is associated with advancing to the Sweet Sixteen. For example, the model estimates that a 1 seed has approximately a 71.8% probability of reaching the Sweet Sixteen, compared to only 1.3% for a 16 seed. The relationship is statistically significant, with a p-value below 0.001. This tells us that tournament seed is definetely associated with advancing to the round of 16. 
 
 ## Going beyond the baseline
@@ -307,6 +308,7 @@ performance_table <- fold_results %>%
 
 performance_table
 ```
+
 The BARTHAG model performed slightly better than the other models, with an average AUC of 0.870, compared to 0.867 for the offensive model, 0.864 for the defensive model, and 0.863 for LASSO. It also had the lowest average log loss and Brier score. In this situation BARTHAG provides a useful overall measure of team strength, while adding more individual statistics did not substantially improve predictions. That being said, the differences between the models were relatively small and you could use another model as well.
 
 After cross-validation, the Barthag model performs slightly better than the others. 
