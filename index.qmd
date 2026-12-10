@@ -16,11 +16,13 @@ Using the myriad of data recorded in basketball games, such as how well a team s
 
 Each observation in our dataset represents a college basketball team that participated in the NCAA Tournament during a particular season. We want to know how well a team does in March Madness and our predictors include different offensive, defensive, and overall team performance metrics.
 
+One limitation is that our dataset only includes teams that qualified for the NCAA Tournament, so we cannot use it to evaluate teams that did not make the tournament.
+
 ## What the baseline shows
 
 **Describe and justify a simple course-based baseline regression model. Interpret the result that best establishes the rest of the story, including its direction, magnitude, scale, and uncertainty. Explain one limitation or unresolved pattern that motivates deeper analysis.**
 
-The simple course baseline regression model that we chose was a logistical regression model only using the seed of a team going into the tournament to determine their probability of making at least the sweat sixteen. The model we fit here would suggest that a team that is one seed higher's log odds of making the sweet sixteen is on average -.34895 less than the higher seeded team. The probablity of making the sweet sixteen for each seed using this simple logistic model is also shown below. While this can help us understand how difficult it is for lower seeds to make the sweet sixteen it still doesn't help us find potentially overlooked teams that could be poised to make a run.
+The simple course baseline regression model that we chose was a logistical regression model only using the seed of a team going into the tournament to determine their probability of making at least the sweat sixteen. The model we fit here would suggest that a team that is one seed higher's log odds of making the sweet sixteen is on average -.34895 less than the higher seeded team. The probablity of making the sweet sixteen for each seed using this simple logistic model is also shown below. While this can help us understand how difficult it is for lower seeds to make the sweet sixteen it still doesn't help us find potentially overlooked teams that could be poised to make a run. Seed does not necessarily capture everything about a team's performance, which is why we wanted to investigate whether other statistics could provide additional information.
 
 ```{r}
 #libraries
@@ -28,12 +30,13 @@ library(dplyr)
 library(purrr)
 library(glmnet)
 library(pROC)
+library(corrplot)
+library(caret)
 ```
 
 ```{r}
 #data
-cbb <- read.csv("cbb_data/cbb.csv")
-
+cbb <- read.csv("cbb_data/cbb.csv", check.names = FALSE)
 tourny <- cbb |> 
   filter(G >= 20) |> 
   mutate(wpct = W / G) |> 
@@ -64,12 +67,15 @@ for (seed in seeds) {
 }
 probs
 ```
+The predicted probabilities also demonstrate how strongly tournament seed is associated with advancing to the Sweet Sixteen. For example, the model estimates that a 1 seed has approximately a 71.8% probability of reaching the Sweet Sixteen, compared to only 1.3% for a 16 seed. The relationship is statistically significant, with a p-value below 0.001. This tells us that tournament seed is definetely associated with advancing to the round of 16. 
 
 ## Going beyond the baseline
 
 **Use two STAT 330 method families. Give each part a descriptive heading that states the question or finding, not an assignment label. Explain why you chose each method, how you checked it, and what it adds to the answer.**
 
-One major concern we had with this data set is multicollinearity. Many of these predictors measure some of the some things as other ones do. For example 2 point offense and 3 point offense are both important factors in offensive efficiency and adjusted offensive and defensive efficiency are both used to calculate the BARTHAG. So we need to know which predictors are redundant and might create problems when fitting a model. To do this we created a correlation plot with the predictors that we might want to use in this model and saw that there were indeed multiple large multicolinaearity concerns on those corresponding predictors. In order to solve this problem we separated advanced analytics from the traditional analytics used to create more advanced analytics and found much less correlation with the traditional statistics. Interestingly the adjusted offensive and defensive efficienses were still highly correlated with seeding, this is likely because those statistics are used to help determine seeding.
+One major concern we had with this data set is multicollinearity. Many of these predictors measure some of the same things as other ones do. For example 2 point offense and 3 point offense are both important factors in offensive efficiency and adjusted offensive and defensive efficiency are both used to calculate the BARTHAG. So we need to know which predictors are redundant and might create problems when fitting a model. To do this we created a correlation plot with the predictors that we might want to use in this model and saw that there were indeed multiple large multicolinaearity concerns on those corresponding predictors. In order to solve this problem we separated advanced analytics from the traditional analytics used to create more advanced analytics and found much less correlation with the traditional statistics. Interestingly the adjusted offensive and defensive efficienses were still highly correlated with seeding, this is likely because those statistics are used to help determine seeding.
+
+This was important for our project because we wanted to identify which team statistics were most useful for predicting Sweet Sixteen appearances. If multiple predictors contribute to this goal, it can be difficult to tell which statistics actually provided additional information. Separating the traditional and advanced metrics helped us compare their contributions more clearly when predicting tournament success.
 
 **Present one method and its most useful evidence.**
 
@@ -102,7 +108,7 @@ corrplot(cor(tourny_adv),
          number.cex = 0.7)
 ```
 
-### Replace with another question or finding
+### Which team metrics help predict Sweet Sixteen appearances?
 
 **Present a method from a different family and its most useful evidence. Combine this with the preceding subsection if that creates a clearer story.**
 
@@ -141,6 +147,8 @@ lasso_cv <- cv.glmnet(
 # Coefficients at the selected penalty
 coef(lasso_cv, s = "lambda.min")
 ```
+
+LASSO retained seed, adjusted offensive efficiency, and adjusted defensive efficiency, while shrinking the other predictors to zero. This suggests that these three variables provided the most useful information within the group of predictors we tested. It also helped simplify our model by removing variables that contributed less additional information.
 
 ## A new direction with AI
 
@@ -299,6 +307,7 @@ performance_table <- fold_results %>%
 
 performance_table
 ```
+The BARTHAG model performed slightly better than the other models, with an average AUC of 0.870, compared to 0.867 for the offensive model, 0.864 for the defensive model, and 0.863 for LASSO. It also had the lowest average log loss and Brier score. In this situation BARTHAG provides a useful overall measure of team strength, while adding more individual statistics did not substantially improve predictions. That being said, the differences between the models were relatively small and you could use another model as well.
 
 After cross-validation, the Barthag model performs slightly better than the others. 
 
@@ -307,6 +316,10 @@ Details are in the [AI-use record](ai-use.qmd).
 ## What this means
 
 **Answer the research question directly. Distinguish statistical evidence from practical importance, state the most consequential limitations, and suggest one sensible next step. Avoid causal claims unless the study design supports them.**
+
+Overall, our research and models show that tournament seed is strongly related to reaching the Sweet Sixteen. In our analysis we considered several factors and in the end BARTHAG performed slightly better than the offensive, defensive, and LASSO models. This suggests that an overall measure of team strength can be the most useful when predicting tournament success. That being said, the other metrics also provide relevant information. 
+
+One limitation of our analysis is that we only included teams that qualified for the NCAA Tournament. A factor to consider is that tournament outcomes can also be influenced by factors not included in our dataset. With more research and analysis, we could try to determine whether lower-seeded teams with strong performance metrics are more likely to go on a run in the tournament. 
 
 ## Data and code
 
