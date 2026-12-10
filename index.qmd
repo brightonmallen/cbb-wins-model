@@ -14,6 +14,8 @@ description: "Using CBB data from Kaggle"
 
 Using the myriad of data recorded in basketball games, such as how well a team shoots, how well a team defends, or how well a team rebounds, we want to analyze which metrics most correlate to success in the NCAA tournament. Does a team performing well in a certain metric indicate they will do better than expected in the tournament? Are there certain things a team should focus improvement on if they want to win make it to the Sweet Sixteen or beyond? The findings from this analysis can be valuable in helping college basketball teams improve and find more success in the NCAA tournament It can also point toward important attributes to look for in inidividual players recruited out of high school or in the transfer portal. 
 
+Each observation in our dataset represents a college basketball team that participated in the NCAA Tournament during a particular season. We want to know how well a team does in March Madness and our predictors include different offensive, defensive, and overall team performance metrics.
+
 ## What the baseline shows
 
 **Describe and justify a simple course-based baseline regression model. Interpret the result that best establishes the rest of the story, including its direction, magnitude, scale, and uncertainty. Explain one limitation or unresolved pattern that motivates deeper analysis.**
@@ -103,6 +105,8 @@ corrplot(cor(tourny_adv),
 ### Replace with another question or finding
 
 **Present a method from a different family and its most useful evidence. Combine this with the preceding subsection if that creates a clearer story.**
+
+After looking at the relationships between our predictors, we wanted to see how different combinations of statistics performed when predicting whether a team would make the Sweet Sixteen. We started with a model using BARTHAG in addition to seed because BARTHAG provides an overall measurement of team strength. We then created separate offensive and defensive models to see whether either side of the game provided more useful information. Finally, we used LASSO regression to examine a larger group of predictors while penalizing variables that contributed less to the model.
 
 ```{r}
 # testing four models with different predictors that add to the baseline
