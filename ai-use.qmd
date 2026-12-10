@@ -8,9 +8,17 @@ This page is a work log, not a second report. Short bullets are welcome. It is s
 
 ## Starting point
 
-**AI system and date:** ChatGPT
+**AI system and date:** ChatGPT, December 2026
 
 **Before using AI for the required extension, briefly state your question, course-based core model, baseline result, and the specific limitation or opportunity you wanted to address.**
+
+Our research question was which college basketball team statistics are most useful for predicting NCAA Tournament success, specifically reaching the Sweet Sixteen.
+
+Our course-based core model was a logistic regression using tournament seed to predict whether a team reached the Sweet Sixteen. 
+
+The seed coefficient was negative and statistically significant, and the model estimated a 71.8% probability for a 1 seed compared to 1.3% for a 16 seed with different percentages for the seeds in between. 
+
+One limitation of our baseline analysis was that it only used tournament seed. We wanted to determine whether additional team statistics could improve predictions and whether a model using overall, offensive, or defensive metrics would perform better.
 
 ## Substantive prompts
 
@@ -39,6 +47,12 @@ Link or cite verification sources where appropriate. A second AI response does n
 
 **State one important uncertainty, failure mode, or limitation that remains.**
 
+Our analysis only includes teams that qualified for the NCAA Tournament, so our results do not explain the success of teams outside the tournament. Additionally, tournament outcomes can be influenced by factors that are not included in our dataset, which could affect the results of our analysis.
+
 ## Other AI use, if any
+
+We mainly used AI to help with unknown code functions and procedures for putting together the models we created.
+
+We also did use AI to help understand results, debug code, check grammar of our explanations/proofread portions of the report.
 
 **Briefly disclose earlier debugging, proofreading, or other AI assistance. Write “None” if there was no other use.**
